@@ -1,0 +1,91 @@
+version: "3.9"
+
+services:
+
+  # ==========================
+  # NGINX - API Gateway
+  # ==========================
+  nginx:
+    image: nginx:1.25-alpine
+    ports:
+      - "80:80"
+    configs:
+      - source: nginx_conf
+        target: /etc/nginx/nginx.conf
+      - source: gateway_conf
+        target: /etc/nginx/conf.d/gateway.conf
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - node.role == manager
+    networks:
+      - marketplace-net
+
+  # ==========================
+  # AUTH SERVICE
+  # ==========================
+  auth-service:
+    image: auth-service:1.0.0
+    deploy:
+      replicas: 3
+      restart_policy:
+        condition: on-failure
+    networks:
+      - marketplace-net
+
+  # ==========================
+  # PRODUCT SERVICE
+  # ==========================
+  product-service:
+    image: product-service:1.0.0
+    deploy:
+      replicas: 2
+      restart_policy:
+        condition: on-failure
+    networks:
+      - marketplace-net
+
+  # ==========================
+  # MYSQL
+  # ==========================
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_USER: app
+      MYSQL_PASSWORD: app
+    volumes:
+      - mysql_data:/var/lib/mysql
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - node.role == manager
+    networks:
+      - marketplace-net
+
+
+# ==========================
+# CONFIGS
+# ==========================
+configs:
+  nginx_conf:
+    file: ./nginx.conf
+  gateway_conf:
+    file: ./gateway.conf
+
+
+# ==========================
+# VOLUMES
+# ==========================
+volumes:
+  mysql_data:
+
+
+# ==========================
+# NETWORKS
+# ==========================
+networks:
+  marketplace-net:
+    driver: overlay

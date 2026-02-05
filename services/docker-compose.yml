@@ -1,0 +1,9 @@
+auth-service:
+  build: ../services/auth-service
+  container_name: auth-service
+  depends_on:
+    - mysql
+  networks:
+    - marketplace-net
+  ports:
+    - "8080:8080"

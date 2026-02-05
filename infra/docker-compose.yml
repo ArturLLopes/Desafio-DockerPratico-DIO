@@ -1,0 +1,116 @@
+version: "3.9" 
+# Versão do Docker Compose.
+# 3.9 é estável e compatível com Docker moderno e Swarm.
+
+services:
+
+  # ==========================
+  # NGINX - API Gateway
+  # ==========================
+  nginx:
+    image: nginx:1.25-alpine
+    # Imagem leve e segura do NGINX
+
+    container_name: gateway-nginx
+    # Nome explícito facilita debug e leitura
+
+    ports:
+      - "80:80"
+      # Expõe a porta 80 do host para a porta 80 do container
+      # Ponto de entrada da aplicação
+
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      # Arquivo principal de configuração do NGINX (read-only)
+
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      # Configurações de rotas / upstreams (API Gateway)
+
+    depends_on:
+      - auth-service
+      - product-service
+      # Garante que os serviços iniciem antes do NGINX
+
+    networks:
+      - marketplace-net
+      # Rede isolada para comunicação entre microsserviços
+
+
+  # ==========================
+  # MYSQL - BANCO DE DADOS
+  # ==========================
+  mysql:
+    image: mysql:8.0
+    # MySQL versão 8, padrão corporativo
+
+    container_name: mysql-db
+
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      # Senha do usuário root (em produção usar secrets)
+
+      MYSQL_DATABASE: marketplace
+      # Database inicial
+
+      MYSQL_USER: app
+      MYSQL_PASSWORD: app
+      # Usuário da aplicação
+
+    volumes:
+      - mysql_data:/var/lib/mysql
+      # Volume persistente (dados não se perdem)
+
+      - ./mysql/init:/docker-entrypoint-initdb.d
+      # Scripts SQL executados automaticamente na primeira subida
+
+    ports:
+      - "3306:3306"
+      # Porta exposta apenas para ambiente local/dev
+
+    networks:
+      - marketplace-net
+
+
+  # ==========================
+  # AUTH SERVICE (mock)
+  # ==========================
+  auth-service:
+    image: nginx:alpine
+    # Serviço mock por enquanto
+    # Depois será substituído pelo microserviço real
+
+    container_name: auth-service
+
+    networks:
+      - marketplace-net
+      # Comunicação interna via DNS do Docker
+
+
+  # ==========================
+  # PRODUCT SERVICE (mock)
+  # ==========================
+  product-service:
+    image: nginx:alpine
+
+    container_name: product-service
+
+    networks:
+      - marketplace-net
+
+
+# ==========================
+# VOLUMES
+# ==========================
+volumes:
+  mysql_data:
+    # Volume nomeado para persistência do banco
+
+
+# ==========================
+# NETWORKS
+# ==========================
+networks:
+  marketplace-net:
+    driver: bridge
+    # Rede bridge isolada
+    # Base para escalar depois no Swarm
